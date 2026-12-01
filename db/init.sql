@@ -5,3 +5,6 @@ CREATE TABLE IF NOT EXISTS graph_cache (
     result JSONB NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS graph_cache_task_payload_idx
+    ON graph_cache (task_type, graph_payload);

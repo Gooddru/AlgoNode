@@ -11,7 +11,12 @@ API принимает список ребер, проверяет PostgreSQL-к
 ## Возможности
 
 - поиск циклов в ориентированном графе;
+- поиск кратчайшего пути во взвешенном графе алгоритмом Дейкстры;
+- топологическая сортировка ориентированного ациклического графа;
 - генерация LaTeX/TikZ-кода для визуализации графа;
+- тёмный веб-интерфейс для ввода и визуализации взвешенных графов;
+- сохранение именованных графов в PostgreSQL, включая Graphviz DOT (`.gv`);
+- импорт и экспорт файлов Graphviz DOT;
 - кэширование результатов анализа по типу задачи и содержимому графа.
 
 ## Архитектура
@@ -19,7 +24,8 @@ API принимает список ребер, проверяет PostgreSQL-к
 ```text
 Клиент
   |
-  | POST /solve/cycle
+  | POST /solve/*
+  | GET/POST /graphs
   v
 Go API Gateway :8085
   |
@@ -28,6 +34,8 @@ Go API Gateway :8085
   |
   +--> Python Worker :8000
          POST /api/v1/cycle
+         POST /api/v1/shortest-path
+         POST /api/v1/topological-sort
          POST /api/v1/tikz
 ```
 
@@ -70,7 +78,20 @@ docker compose down
 docker compose down -v
 ```
 
-После запуска API доступен по адресу `http://localhost:8085`.
+После запуска веб-интерфейс и API доступны по адресу `http://localhost:8085`. Добавляйте рёбра в таблицу, указывая исходную вершину, конечную вершину и вес, выберите алгоритм и запустите его. Дейкстра ищет кратчайший путь с неотрицательными весами; топологическая сортировка доступна для графов без циклов.
+
+Библиотека графов в интерфейсе сохраняет имя, рёбра с весами и сгенерированный Graphviz DOT в PostgreSQL. Оттуда граф можно открыть или удалить; файл `.gv` можно импортировать и экспортировать отдельно. Файлы используют ориентированный синтаксис Graphviz DOT:
+
+```text
+digraph AlgoNode {
+  graph [rankdir=LR];
+  node [shape=circle];
+  "A" -> "B" [label="4"];
+  "B" -> "C" [label="2"];
+}
+```
+
+Импорт принимает DOT-файлы в формате, создаваемом AlgoNode: объявления графа и узлов, затем рёбра с весами в атрибуте `label`.
 
 Интерактивная документация Python воркера доступна по адресу `http://localhost:8000/docs`.
 
@@ -140,6 +161,52 @@ curl -X POST http://localhost:8085/solve/cycle \
   -H "Content-Type: application/json" \
   -d '{"edges": [["A", "B"], ["B", "C"]]}'
 ```
+
+### Кратчайший путь
+
+Алгоритм Дейкстры учитывает веса рёбер. Все веса должны быть неотрицательными.
+
+```bash
+curl -X POST http://localhost:8085/solve/shortest-path \
+  -H "Content-Type: application/json" \
+  -d '{
+    "edges": [["A", "B", 2], ["B", "D", 3], ["A", "D", 9]],
+    "source": "A",
+    "target": "D"
+  }'
+```
+
+Для этого графа кратчайший путь — `A → B → D` с общей длиной `5`. Если пути нет, ответ содержит `"found": false`.
+
+### Топологическая сортировка
+
+```bash
+curl -X POST http://localhost:8085/solve/topological-sort \
+  -H "Content-Type: application/json" \
+  -d '{"edges": [["A", "C"], ["B", "C"]]}'
+```
+
+Для графа с циклом ответ содержит `"is_dag": false` и пустой список `order`.
+
+### Сохранённые графы
+
+Создание графа сохраняет структурированные рёбра и Graphviz DOT в PostgreSQL:
+
+```bash
+curl -X POST http://localhost:8085/graphs \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Маршруты",
+    "edges": [
+      {"source": "A", "target": "B", "weight": 4},
+      {"source": "B", "target": "C", "weight": 2}
+    ]
+  }'
+```
+
+- `GET /graphs` — список сохранённых графов;
+- `GET /graphs/{id}` — рёбра и поле `graph_gv` с DOT-текстом;
+- `DELETE /graphs/{id}` — удалить сохранённый граф.
 
 ### Поиск циклов напрямую в воркере
 
@@ -249,7 +316,20 @@ python -m unittest discover -s worker-python -v
 │   ├── Dockerfile
 │   ├── go.mod
 │   ├── go.sum
-│   └── main.go
+│   ├── main.go
+│   ├── internal/
+│   │   ├── api/
+│   │   │   ├── analysis.go
+│   │   │   ├── saved_graphs.go
+│   │   │   ├── saved_graphs_test.go
+│   │   │   └── server.go
+│   │   ├── graph/
+│   │   │   ├── graph.go
+│   │   │   └── graph_test.go
+│   │   └── storage/
+│   │       └── postgres.go
+│   └── web/
+│       └── index.html
 ├── worker-python/
 │   ├── Dockerfile
 │   ├── requirements.txt
@@ -272,3 +352,5 @@ python -m unittest discover -s worker-python -v
 | `graph_payload` | `JSONB` | исходный запрос |
 | `result` | `JSONB` | сохраненный ответ |
 | `created_at` | `TIMESTAMP` | время создания записи |
+
+Таблица `saved_graphs` создаётся при запуске API (и также описана в `db/init.sql`). Она хранит имя графа, структуру рёбер в `JSONB`, Graphviz DOT в `TEXT`, а также время создания и обновления.

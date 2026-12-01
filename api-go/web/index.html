@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#141519">
+  <title>AlgoNode — Graph Atelier</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #141519;
+      color: #edeae4;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --panel: #1d1f24;
+      --panel-deep: #181a1e;
+      --border: #303238;
+      --muted: #92939a;
+      --accent: #e6ad70;
+      --accent-bright: #f0c797;
+      --cycle: #f07876;
+      --path: #8db4ff;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; min-height: 100vh; background: radial-gradient(ellipse at 68% -25%, #34302b 0, transparent 47%), #141519; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .page { max-width: 1340px; margin: 0 auto; padding: 25px 32px 38px; }
+
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-bottom: 19px; border-bottom: 1px solid var(--border); }
+    .identity { display: flex; align-items: center; gap: 12px; }
+    .logo { display: grid; width: 41px; height: 41px; place-items: center; border: 1px solid #73573d; border-radius: 12px; background: #32271f; color: var(--accent-bright); font-family: Georgia, serif; font-size: 21px; font-weight: 700; }
+    .brand { font-family: Georgia, "Times New Roman", serif; font-size: 18px; letter-spacing: .02em; }
+    .brand span { color: var(--accent); }
+    .brand-subtitle { margin-top: 3px; color: var(--muted); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+    .api-status { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
+    .api-dot { width: 7px; height: 7px; border-radius: 50%; background: #716b5d; }
+    .api-dot.ready { background: #80c4a0; box-shadow: 0 0 9px #80c4a077; }
+
+    .hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 22px; padding: 30px 0 22px; }
+    .eyebrow { color: var(--accent); font-size: 10px; font-weight: 750; letter-spacing: .18em; text-transform: uppercase; }
+    h1 { margin: 8px 0 7px; font-family: Georgia, "Times New Roman", serif; font-size: clamp(30px, 4vw, 42px); font-weight: 500; letter-spacing: -.035em; }
+    .hero-copy { max-width: 650px; margin: 0; color: #a4a4a7; font-size: 12px; line-height: 1.65; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .button { display: inline-flex; min-height: 37px; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; border: 1px solid #414147; border-radius: 7px; background: #23252a; color: #e3e1dc; font-size: 10px; font-weight: 700; transition: background .15s, border-color .15s; }
+    .button:hover { border-color: #67666a; background: #2b2d32; }
+    .button.primary { border-color: #b98552; background: #bd8753; color: #1c1713; }
+    .button.primary:hover { border-color: var(--accent-bright); background: var(--accent-bright); }
+    .button.danger { color: #e89a96; }
+
+    .workspace { display: grid; grid-template-columns: minmax(330px, 405px) minmax(0, 1fr); gap: 15px; }
+    .panel { overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: linear-gradient(145deg, #202126, #1a1b20); box-shadow: 0 15px 44px #00000018; }
+    .editor { display: flex; min-height: 615px; flex-direction: column; }
+    .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px 14px; border-bottom: 1px solid #303137; }
+    h2 { margin: 0; font-size: 12px; font-weight: 750; letter-spacing: .03em; }
+    .panel-note { margin: 6px 0 0; color: var(--muted); font-size: 10px; line-height: 1.55; }
+    .step { color: var(--accent); font-family: Georgia, serif; font-size: 15px; }
+
+    .table-wrap { flex: 1; padding: 9px 13px 0; overflow-x: auto; }
+    .edge-table { width: 100%; border-collapse: separate; border-spacing: 0 7px; table-layout: fixed; }
+    .edge-table th { padding: 2px 6px 4px; color: #a2a0a0; font-size: 9px; font-weight: 650; text-align: left; }
+    .edge-table th:nth-child(1), .edge-table th:nth-child(2) { width: 36%; }
+    .edge-table th:nth-child(3) { width: 20%; }
+    .edge-table th:last-child { width: 29px; }
+    .edge-table td { padding: 0 3px; }
+    .edge-input, .text-input, .select-input {
+      width: 100%; height: 36px; padding: 0 9px; border: 1px solid #3a3b42; border-radius: 6px;
+      outline: none; background: #17181d; color: #ece9e3; font-size: 11px;
+    }
+    .edge-input:focus, .text-input:focus, .select-input:focus { border-color: #b98552; box-shadow: 0 0 0 2px #e6ad701a; }
+    .edge-input::placeholder, .text-input::placeholder { color: #73747b; }
+    .edge-input.weight { text-align: right; }
+    .remove-edge { width: 27px; height: 30px; border: 0; background: transparent; color: #85858b; font-size: 16px; }
+    .remove-edge:hover { color: var(--cycle); }
+    .editor-controls { display: flex; align-items: center; gap: 12px; padding: 11px 20px; border-top: 1px solid #303137; }
+    .text-button { padding: 0; border: 0; background: transparent; color: var(--accent); font-size: 10px; font-weight: 700; }
+    .text-button:hover { color: var(--accent-bright); }
+    .example { margin-left: auto; color: #aaa7a2; }
+
+    .editor-bottom { padding: 0 19px 16px; }
+    .field-label { display: block; margin: 0 0 6px; color: #aaa8a3; font-size: 9px; font-weight: 700; letter-spacing: .05em; }
+    .algorithm-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 9px; }
+    .algorithm-fields[hidden] { display: none; }
+    .run-button { width: 100%; min-height: 40px; margin-top: 12px; }
+    .run-button:disabled { cursor: wait; opacity: .6; }
+    .notice { min-height: 32px; margin: 9px 0 0; color: var(--muted); font-size: 10px; line-height: 1.55; }
+    .notice.success { color: #a5d9bb; }
+    .notice.error { color: #f09994; }
+
+    .visual { display: flex; min-width: 0; min-height: 615px; flex-direction: column; }
+    .visual-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 20px 14px; }
+    .graph-stats { display: flex; gap: 7px; margin-top: 6px; }
+    .stat { padding: 3px 8px; border: 1px solid #36373d; border-radius: 20px; background: #25262b; color: #bdbab3; font-size: 9px; }
+    .legend { display: flex; align-items: center; gap: 7px; color: #a09ea0; font-size: 9px; white-space: nowrap; }
+    .legend-mark { width: 13px; height: 2px; background: #8793a7; }
+    .legend-mark.cycle { background: var(--cycle); }
+    .legend-mark.path { background: var(--path); }
+    .canvas { display: grid; flex: 1; min-height: 430px; margin: 0 13px 13px; overflow: hidden; border: 1px solid #34353b; border-radius: 9px; background-color: #18191e; background-image: radial-gradient(#414047 1px, transparent 1px); background-size: 21px 21px; }
+    svg { width: 100%; height: 100%; min-height: 430px; }
+    .edge { fill: none; stroke: #8492a8; stroke-width: 1.8; }
+    .edge.cycle { stroke: var(--cycle); stroke-width: 2.8; }
+    .edge.path { stroke: var(--path); stroke-width: 2.8; }
+    .node { fill: #292a31; stroke: #a1a0a4; stroke-width: 1.8; }
+    .node.cycle { fill: #482b30; stroke: var(--cycle); }
+    .node.path { fill: #28374e; stroke: var(--path); }
+    .node-label { fill: #f0ede7; font: 650 12px ui-sans-serif, system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+    .weight-label { fill: #eee8dd; font: 700 10px ui-sans-serif, system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; }
+    .weight-badge { fill: #25262b; stroke: #4a4742; stroke-width: 1; }
+
+    .saved-panel { margin-top: 15px; padding: 15px 17px; }
+    .saved-inner { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(190px, 1.5fr) auto auto; align-items: end; gap: 10px; }
+    .saved-title { align-self: center; }
+    .saved-title h2 { font-family: Georgia, "Times New Roman", serif; font-size: 15px; font-weight: 500; }
+    .saved-title p { margin: 5px 0 0; color: var(--muted); font-size: 9px; }
+    .saved-control { min-width: 0; }
+    .saved-actions { display: flex; gap: 7px; }
+    .saved-count { color: var(--accent); font-weight: 700; }
+    .file-input { display: none; }
+    footer { display: flex; justify-content: space-between; gap: 12px; padding: 15px 2px 0; color: #74747b; font-size: 9px; }
+
+    @media (max-width: 930px) {
+      .page { padding: 21px 18px 30px; }
+      .hero { align-items: flex-start; flex-direction: column; }
+      .workspace { grid-template-columns: minmax(290px, .85fr) minmax(0, 1.15fr); }
+      .saved-inner { grid-template-columns: 1fr 1.4fr; }
+      .saved-actions { grid-column: 2; }
+    }
+    @media (max-width: 700px) {
+      .workspace { grid-template-columns: 1fr; }
+      .editor, .visual { min-height: 0; }
+      .visual { min-height: 480px; }
+      .canvas, svg { min-height: 370px; }
+    }
+    @media (max-width: 470px) {
+      .page { padding: 15px 11px 24px; }
+      .product-label { display: none; }
+      .hero-actions { width: 100%; }
+      .hero-actions .button { flex: 1; }
+      .saved-inner { grid-template-columns: 1fr; }
+      .saved-actions { grid-column: auto; }
+      .visual-head { align-items: flex-start; flex-direction: column; }
+      footer { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div class="identity">
+        <div class="logo" aria-hidden="true">A</div>
+        <div>
+          <div class="brand">Algo<span>Node</span></div>
+          <div class="brand-subtitle">Graph atelier · weighted networks</div>
+        </div>
+      </div>
+      <div class="api-status"><span class="api-dot" id="api-dot"></span><span id="api-label">Подключение</span></div>
+    </header>
+
+    <section class="hero">
+      <div>
+        <div class="eyebrow">01 / Graph workspace</div>
+        <h1>Проектируйте графы</h1>
+        <p class="hero-copy">Задавайте связи и веса, запускайте алгоритмы и сохраняйте графы в PostgreSQL. Экспортируйте схему в формате Graphviz DOT.</p>
+      </div>
+      <div class="hero-actions">
+        <button class="button" type="button" id="import-button">↥ Импорт .gv</button>
+        <button class="button" type="button" id="export-button">↓ Экспорт .gv</button>
+        <input class="file-input" id="gv-file" type="file" accept=".gv,.dot,text/vnd.graphviz,text/plain">
+      </div>
+    </section>
+
+    <section class="workspace">
+      <form class="panel editor" id="graph-form">
+        <div class="panel-heading">
+          <div>
+            <h2>Редактор связей</h2>
+            <p class="panel-note">Вес каждого ребра используется при поиске кратчайшего пути.</p>
+          </div>
+          <span class="step">01</span>
+        </div>
+        <div class="table-wrap">
+          <table class="edge-table">
+            <thead><tr><th scope="col">Откуда</th><th scope="col">Куда</th><th scope="col">Вес</th><th></th></tr></thead>
+            <tbody id="edge-rows"></tbody>
+          </table>
+        </div>
+        <div class="editor-controls">
+          <button class="text-button" type="button" id="add-edge">＋ Добавить ребро</button>
+          <button class="text-button example" type="button" id="example-button">Сбросить пример</button>
+        </div>
+        <div class="editor-bottom">
+          <label class="field-label" for="algorithm">АЛГОРИТМ</label>
+          <select class="select-input" id="algorithm">
+            <option value="cycle">Найти цикл</option>
+            <option value="shortest-path">Кратчайший путь · Дейкстра</option>
+            <option value="topological-sort">Топологическая сортировка</option>
+          </select>
+          <div class="algorithm-fields" id="path-fields" hidden>
+            <input class="text-input" id="path-source" type="text" maxlength="100" placeholder="Начало пути" aria-label="Начало пути">
+            <input class="text-input" id="path-target" type="text" maxlength="100" placeholder="Конец пути" aria-label="Конец пути">
+          </div>
+          <button class="button primary run-button" id="run-button" type="submit">Выполнить анализ →</button>
+          <p class="notice" id="notice" role="status" aria-live="polite">Граф уже отображён. Выберите алгоритм.</p>
+        </div>
+      </form>
+
+      <section class="panel visual" aria-label="Визуализация графа">
+        <div class="visual-head">
+          <div>
+            <h2>Визуальное представление</h2>
+            <div class="graph-stats"><span class="stat" id="vertex-count">0 вершин</span><span class="stat" id="edge-count">0 рёбер</span></div>
+          </div>
+          <div class="legend"><span class="legend-mark"></span>Связь <span class="legend-mark cycle"></span>Цикл <span class="legend-mark path"></span>Путь</div>
+        </div>
+        <div class="canvas"><svg id="graph" viewBox="0 0 800 440" role="img" aria-label="Взвешенный граф"></svg></div>
+      </section>
+    </section>
+
+    <section class="panel saved-panel" aria-label="Сохранённые в базе графы">
+      <div class="saved-inner">
+        <div class="saved-title">
+          <h2>Библиотека графов</h2>
+          <p><span class="saved-count" id="saved-count">0</span> сохранено в PostgreSQL</p>
+        </div>
+        <div class="saved-control">
+          <label class="field-label" for="graph-name">ИМЯ ТЕКУЩЕГО ГРАФА</label>
+          <input class="text-input" id="graph-name" type="text" maxlength="120" value="Мой граф" placeholder="Например, Сеть маршрутов">
+        </div>
+        <div class="saved-actions">
+          <button class="button primary" type="button" id="save-db-button">Сохранить в базе</button>
+        </div>
+        <div class="saved-actions">
+          <select class="select-input" id="saved-graphs" aria-label="Сохранённые графы">
+            <option value="">Выберите сохранённый граф</option>
+          </select>
+          <button class="button" type="button" id="load-db-button">Открыть</button>
+          <button class="button danger" type="button" id="delete-db-button" aria-label="Удалить граф">×</button>
+        </div>
+      </div>
+    </section>
+
+    <footer><span>AlgoNode · PostgreSQL graph library</span><span>Graphviz DOT · .gv</span></footer>
+  </main>
+
+  <script>
+    const form = document.getElementById("graph-form");
+    const rows = document.getElementById("edge-rows");
+    const notice = document.getElementById("notice");
+    const graph = document.getElementById("graph");
+    const runButton = document.getElementById("run-button");
+    const algorithm = document.getElementById("algorithm");
+    const pathFields = document.getElementById("path-fields");
+    const svgNS = "http://www.w3.org/2000/svg";
+
+    function addRow(edge = {}) {
+      const row = document.createElement("tr");
+      for (const [field, placeholder, type] of [
+        ["source", "A", "text"], ["target", "B", "text"], ["weight", "1", "number"]
+      ]) {
+        const cell = document.createElement("td");
+        const input = document.createElement("input");
+        input.className = `edge-input${field === "weight" ? " weight" : ""}`;
+        input.type = type;
+        input.placeholder = placeholder;
+        input.dataset.field = field;
+        input.setAttribute("aria-label", field === "source" ? "Откуда" : field === "target" ? "Куда" : "Вес");
+        if (field === "weight") input.step = "any";
+        else input.maxLength = 100;
+        input.value = edge[field] === undefined ? (field === "weight" ? "1" : "") : String(edge[field]);
+        cell.append(input);
+        row.append(cell);
+      }
+      const removeCell = document.createElement("td");
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "remove-edge";
+      remove.setAttribute("aria-label", "Удалить ребро");
+      remove.textContent = "×";
+      remove.addEventListener("click", () => row.remove());
+      removeCell.append(remove);
+      row.append(removeCell);
+      rows.append(row);
+      return row;
+    }
+
+    function setEdges(edges) {
+      rows.replaceChildren();
+      edges.forEach(addRow);
+      if (edges.length === 0) addRow();
+    }
+
+    function readEdges() {
+      const edges = [...rows.querySelectorAll("tr")].map((row, index) => {
+        const source = row.querySelector('[data-field="source"]').value.trim();
+        const target = row.querySelector('[data-field="target"]').value.trim();
+        const rawWeight = row.querySelector('[data-field="weight"]').value.trim();
+        const weight = Number(rawWeight);
+        if (!source || !target) throw new Error(`Заполните вершины в строке ${index + 1}.`);
+        if (/[\r\n\x00]/.test(source + target)) throw new Error("Название вершины не должно содержать переносы строк.");
+        if (!Number.isFinite(weight) || rawWeight === "") throw new Error(`Укажите числовой вес в строке ${index + 1}.`);
+        return { source, target, weight };
+      });
+      if (!edges.length) throw new Error("Добавьте хотя бы одно ребро.");
+      const seen = new Set();
+      for (const edge of edges) {
+        const key = JSON.stringify([edge.source, edge.target]);
+        if (seen.has(key)) throw new Error(`Связь ${edge.source} → ${edge.target} указана несколько раз.`);
+        seen.add(key);
+      }
+      return edges;
+    }
+
+    function svgElement(name, attributes = {}) {
+      const element = document.createElementNS(svgNS, name);
+      for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+      return element;
+    }
+
+    function addWeightBadge(parent, x, y, weight) {
+      const badge = svgElement("g");
+      badge.append(svgElement("circle", { cx: x, cy: y, r: 12, class: "weight-badge" }));
+      const text = svgElement("text", { x, y, class: "weight-label" });
+      text.textContent = String(weight);
+      badge.append(text);
+      parent.append(badge);
+    }
+
+    function drawGraph(edges, result = {}) {
+      graph.replaceChildren();
+      const nodes = [...new Set(edges.flatMap(({ source, target }) => [source, target]))];
+      document.getElementById("vertex-count").textContent = `${nodes.length} вершин`;
+      document.getElementById("edge-count").textContent = `${edges.length} рёбер`;
+      const defs = svgElement("defs");
+      for (const [id, color] of [["arrow-normal", "#8492a8"], ["arrow-cycle", "#f07876"], ["arrow-path", "#8db4ff"]]) {
+        const marker = svgElement("marker", { id, markerWidth: "8", markerHeight: "8", refX: "7", refY: "4", orient: "auto" });
+        marker.append(svgElement("path", { d: "M0,0 L8,4 L0,8 z", fill: color }));
+        defs.append(marker);
+      }
+      graph.append(defs);
+
+      const positions = new Map();
+      const centerX = 400;
+      const centerY = 220;
+      const radius = Math.max(75, Math.min(165, 48 * nodes.length));
+      nodes.forEach((node, index) => {
+        const angle = -Math.PI / 2 + (2 * Math.PI * index) / nodes.length;
+        positions.set(node, {
+          x: centerX + (nodes.length === 1 ? 0 : radius * Math.cos(angle)),
+          y: centerY + (nodes.length === 1 ? 0 : radius * Math.sin(angle))
+        });
+      });
+
+      const cycleEdges = new Set((result.cycle || []).map(([from, to]) => JSON.stringify([from, to])));
+      const cycleNodes = new Set((result.cycle || []).flatMap(([from, to]) => [from, to]));
+      const pathEdges = new Set((result.path || []).slice(1).map((to, index) => JSON.stringify([result.path[index], to])));
+      const pathNodes = new Set(result.path || []);
+      const edgeGroup = svgElement("g");
+      const nodeGroup = svgElement("g");
+      edges.forEach(({ source, target, weight }) => {
+        const from = positions.get(source);
+        const to = positions.get(target);
+        const key = JSON.stringify([source, target]);
+        const isCycle = cycleEdges.has(key);
+        const isPath = pathEdges.has(key);
+        const style = isCycle ? "cycle" : isPath ? "path" : "normal";
+        if (source === target) {
+          edgeGroup.append(svgElement("path", {
+            d: `M ${from.x - 12} ${from.y - 20} C ${from.x - 54} ${from.y - 78}, ${from.x + 54} ${from.y - 78}, ${from.x + 12} ${from.y - 20}`,
+            class: `edge${style === "normal" ? "" : ` ${style}`}`,
+            "marker-end": `url(#arrow-${style})`
+          }));
+          addWeightBadge(edgeGroup, from.x, from.y - 66, weight);
+          return;
+        }
+        const dx = to.x - from.x;
+        const dy = to.y - from.y;
+        const length = Math.hypot(dx, dy);
+        const startX = from.x + (dx / length) * 27;
+        const startY = from.y + (dy / length) * 27;
+        const endX = to.x - (dx / length) * 31;
+        const endY = to.y - (dy / length) * 31;
+        const reverse = edges.some((edge) => edge.source === target && edge.target === source);
+        const curve = reverse ? 24 : 0;
+        const controlX = (startX + endX) / 2 - (dy / length) * curve;
+        const controlY = (startY + endY) / 2 + (dx / length) * curve;
+        edgeGroup.append(svgElement("path", {
+          d: `M ${startX} ${startY} Q ${controlX} ${controlY} ${endX} ${endY}`,
+          class: `edge${style === "normal" ? "" : ` ${style}`}`,
+          "marker-end": `url(#arrow-${style})`
+        }));
+        addWeightBadge(edgeGroup, (startX + 2 * controlX + endX) / 4, (startY + 2 * controlY + endY) / 4, weight);
+      });
+      nodes.forEach((node) => {
+        const { x, y } = positions.get(node);
+        const group = svgElement("g");
+        const className = cycleNodes.has(node) ? "node cycle" : pathNodes.has(node) ? "node path" : "node";
+        group.append(svgElement("circle", { cx: x, cy: y, r: 25, class: className }));
+        const label = svgElement("text", { x, y, class: "node-label" });
+        label.textContent = node.length > 9 ? `${node.slice(0, 8)}…` : node;
+        group.append(label);
+        nodeGroup.append(group);
+      });
+      graph.append(edgeGroup, nodeGroup);
+    }
+
+    function showNotice(message, kind = "") {
+      const notice = document.getElementById("notice");
+      notice.textContent = message;
+      notice.className = `notice${kind ? ` ${kind}` : ""}`;
+    }
+
+    function quoteDOT(value) {
+      return `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
+    }
+
+    function graphToDOT(edges) {
+      return [
+        "digraph AlgoNode {",
+        "  graph [rankdir=LR];",
+        "  node [shape=circle];",
+        ...edges.map(({ source, target, weight }) => `  ${quoteDOT(source)} -> ${quoteDOT(target)} [label=${quoteDOT(String(weight))}];`),
+        "}",
+        ""
+      ].join("\n");
+    }
+
+    function unquoteDOT(value) {
+      return value.replace(/\\(["\\])/g, "$1");
+    }
+
+    function parseDOT(source) {
+      const trimmed = source.trim();
+      if (!/^digraph\b[\s\S]*\{[\s\S]*\}\s*$/.test(trimmed)) {
+        throw new Error("Ожидается ориентированный граф Graphviz, начинающийся с digraph { ... }.");
+      }
+      const edges = [];
+      for (const [index, rawLine] of source.split(/\r?\n/).entries()) {
+        const line = rawLine.trim();
+        if (!line || line.startsWith("#") || line.startsWith("//") || /^digraph\b/.test(line) ||
+            line === "}" || line.startsWith("graph [") || line.startsWith("node [")) continue;
+        const match = line.match(/^"((?:\\.|[^"\\])*)"\s*->\s*"((?:\\.|[^"\\])*)"\s*\[label="((?:\\.|[^"\\])*)"\]\s*;\s*$/);
+        if (!match) throw new Error(`Строка ${index + 1} не распознана. Используйте рёбра AlgoNode вида "A" -> "B" [label="3"];`);
+        const weight = Number(unquoteDOT(match[3]));
+        if (!Number.isFinite(weight)) throw new Error(`Некорректный вес в строке ${index + 1}.`);
+        edges.push({ source: unquoteDOT(match[1]), target: unquoteDOT(match[2]), weight });
+      }
+      if (!edges.length) throw new Error("В файле не найдено ни одного ребра.");
+      return edges;
+    }
+
+    async function refreshSavedGraphs(selectId = "") {
+      const response = await fetch("/graphs");
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || "Не удалось загрузить список графов.");
+      const select = document.getElementById("saved-graphs");
+      select.replaceChildren(new Option("Выберите сохранённый граф", ""));
+      for (const item of body.graphs) {
+        select.add(new Option(item.name, String(item.id)));
+      }
+      if (selectId) select.value = String(selectId);
+      document.getElementById("saved-count").textContent = String(body.graphs.length);
+    }
+
+    algorithm.addEventListener("change", () => {
+      pathFields.hidden = algorithm.value !== "shortest-path";
+      showNotice(algorithm.value === "shortest-path"
+        ? "Для алгоритма Дейкстры укажите вершины пути; веса должны быть неотрицательными."
+        : "Выбранный алгоритм готов к запуску.");
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      let edges;
+      try {
+        edges = readEdges();
+      } catch (error) {
+        showNotice(error.message, "error");
+        return;
+      }
+      let payload = { edges: edges.map(({ source, target }) => [source, target]) };
+      if (algorithm.value === "shortest-path") {
+        const source = document.getElementById("path-source").value.trim();
+        const target = document.getElementById("path-target").value.trim();
+        if (!source || !target) {
+          showNotice("Укажите начальную и конечную вершины.", "error");
+          return;
+        }
+        if (edges.some(({ weight }) => weight < 0)) {
+          showNotice("Дейкстра работает только с неотрицательными весами.", "error");
+          return;
+        }
+        payload = { edges: edges.map(({ source: from, target: to, weight }) => [from, to, weight]), source, target };
+      }
+
+      runButton.disabled = true;
+      showNotice("Выполняем анализ графа…");
+      try {
+        const response = await fetch(`/solve/${algorithm.value}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error || "Не удалось выполнить анализ графа.");
+        const result = body.data;
+        drawGraph(edges, result);
+        if (algorithm.value === "cycle") {
+          showNotice(result.has_cycle ? `Найден цикл из ${result.cycle.length} рёбер.` : "Циклов не найдено.", "success");
+        } else if (algorithm.value === "shortest-path") {
+          showNotice(result.found
+            ? `Путь ${result.path.join(" → ")} · длина ${result.distance}.`
+            : "Путь не найден.", result.found ? "success" : "");
+        } else {
+          showNotice(result.is_dag
+            ? `Порядок: ${result.order.join(" → ")}.`
+            : "Сортировка невозможна: в графе есть цикл.", result.is_dag ? "success" : "error");
+        }
+      } catch (error) {
+        showNotice(error instanceof TypeError ? "Не удалось связаться с API." : error.message, "error");
+      } finally {
+        runButton.disabled = false;
+      }
+    });
+
+    document.getElementById("add-edge").addEventListener("click", () => {
+      addRow().querySelector('[data-field="source"]').focus();
+    });
+
+    document.getElementById("example-button").addEventListener("click", () => {
+      const example = [
+        { source: "North", target: "Market", weight: 4 },
+        { source: "Market", target: "Harbor", weight: 2 },
+        { source: "North", target: "Harbor", weight: 9 },
+        { source: "Harbor", target: "Hill", weight: 3 },
+        { source: "Hill", target: "North", weight: 7 }
+      ];
+      setEdges(example);
+      drawGraph(example);
+      showNotice("Демонстрационный граф восстановлен.");
+    });
+
+    document.getElementById("save-db-button").addEventListener("click", async () => {
+      let edges;
+      const name = document.getElementById("graph-name").value.trim();
+      if (!name) {
+        showNotice("Введите имя графа перед сохранением.", "error");
+        return;
+      }
+      try {
+        edges = readEdges();
+      } catch (error) {
+        showNotice(error.message, "error");
+        return;
+      }
+      try {
+        const response = await fetch("/graphs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, edges })
+        });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error || "Не удалось сохранить граф.");
+        await refreshSavedGraphs(body.id);
+        showNotice(`«${body.name}» сохранён в PostgreSQL вместе с Graphviz DOT.`, "success");
+      } catch (error) {
+        showNotice(error instanceof TypeError ? "Не удалось связаться с API." : error.message, "error");
+      }
+    });
+
+    document.getElementById("load-db-button").addEventListener("click", async () => {
+      const id = document.getElementById("saved-graphs").value;
+      if (!id) {
+        showNotice("Выберите граф из библиотеки.", "error");
+        return;
+      }
+      try {
+        const response = await fetch(`/graphs/${encodeURIComponent(id)}`);
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error || "Не удалось загрузить граф.");
+        document.getElementById("graph-name").value = body.name;
+        setEdges(body.graph.edges);
+        drawGraph(body.graph.edges);
+        showNotice(`Загружен «${body.name}» из PostgreSQL.`, "success");
+      } catch (error) {
+        showNotice(error instanceof TypeError ? "Не удалось связаться с API." : error.message, "error");
+      }
+    });
+
+    document.getElementById("delete-db-button").addEventListener("click", async () => {
+      const select = document.getElementById("saved-graphs");
+      if (!select.value) {
+        showNotice("Выберите граф для удаления.", "error");
+        return;
+      }
+      try {
+        const response = await fetch(`/graphs/${encodeURIComponent(select.value)}`, { method: "DELETE" });
+        if (!response.ok) {
+          const body = await response.json();
+          throw new Error(body.error || "Не удалось удалить граф.");
+        }
+        await refreshSavedGraphs();
+        showNotice("Граф удалён из PostgreSQL.", "success");
+      } catch (error) {
+        showNotice(error instanceof TypeError ? "Не удалось связаться с API." : error.message, "error");
+      }
+    });
+
+    document.getElementById("export-button").addEventListener("click", () => {
+      let edges;
+      try {
+        edges = readEdges();
+      } catch (error) {
+        showNotice(error.message, "error");
+        return;
+      }
+      const name = document.getElementById("graph-name").value.trim() || "algonode-graph";
+      const file = new Blob([graphToDOT(edges)], { type: "text/vnd.graphviz;charset=utf-8" });
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${name.replace(/[^a-zA-Z0-9_-]+/g, "-") || "algonode-graph"}.gv`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showNotice("Граф экспортирован в формат Graphviz DOT (.gv).", "success");
+    });
+
+    document.getElementById("import-button").addEventListener("click", () => document.getElementById("gv-file").click());
+    document.getElementById("gv-file").addEventListener("change", async (event) => {
+      const fileInput = event.currentTarget;
+      const file = fileInput.files[0];
+      if (!file) return;
+      try {
+        if (file.size > 1_000_000) throw new Error("Размер файла превышает 1 МБ.");
+        const edges = parseDOT(await file.text());
+        setEdges(edges);
+        drawGraph(edges);
+        document.getElementById("graph-name").value = file.name.replace(/\.gv$/i, "").slice(0, 120);
+        showNotice(`Импортировано рёбер: ${edges.length}. Сохраните граф в библиотеку, чтобы записать его в PostgreSQL.`);
+      } catch (error) {
+        showNotice(`Не удалось импортировать .gv: ${error.message}`, "error");
+      } finally {
+        fileInput.value = "";
+      }
+    });
+
+    const initialEdges = [
+      { source: "North", target: "Market", weight: 4 },
+      { source: "Market", target: "Harbor", weight: 2 },
+      { source: "North", target: "Harbor", weight: 9 },
+      { source: "Harbor", target: "Hill", weight: 3 },
+      { source: "Hill", target: "North", weight: 7 }
+    ];
+    setEdges(initialEdges);
+    drawGraph(initialEdges);
+    fetch("/health")
+      .then((response) => {
+        if (!response.ok) throw new Error("API недоступен");
+        return response.json();
+      })
+      .then(() => {
+        document.getElementById("api-dot").classList.add("ready");
+        document.getElementById("api-label").textContent = "API подключен";
+      })
+      .catch(() => {
+        document.getElementById("api-label").textContent = "API недоступен";
+      });
+    refreshSavedGraphs().catch((error) => showNotice(error.message, "error"));
+  </script>
+</body>
+</html>

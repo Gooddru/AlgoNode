@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 import networkx as nx
 
@@ -8,6 +8,12 @@ app = FastAPI(title="AlgoNode Python Worker")
 
 class GraphData(BaseModel):
     edges: list[tuple[str, str]]
+
+
+class WeightedGraphData(BaseModel):
+    edges: list[tuple[str, str, float]]
+    source: str
+    target: str
 
 
 @app.get("/health")
@@ -24,6 +30,38 @@ def detect_cycle(data: GraphData):
         return {"has_cycle": True, "cycle": cycle}
     except nx.NetworkXNoCycle:
         return {"has_cycle": False, "cycle": []}
+
+
+@app.post("/api/v1/shortest-path")
+def find_shortest_path(data: WeightedGraphData):
+    """Поиск кратчайшего пути в ориентированном взвешенном графе."""
+    if any(weight < 0 for _, _, weight in data.edges):
+        raise HTTPException(status_code=422, detail="Для алгоритма Дейкстры веса должны быть неотрицательными")
+
+    graph = nx.DiGraph()
+    graph.add_weighted_edges_from(data.edges)
+    if data.source not in graph or data.target not in graph:
+        return {"found": False, "path": [], "distance": None}
+
+    try:
+        path = nx.shortest_path(graph, data.source, data.target, weight="weight", method="dijkstra")
+    except nx.NetworkXNoPath:
+        return {"found": False, "path": [], "distance": None}
+
+    return {
+        "found": True,
+        "path": path,
+        "distance": nx.path_weight(graph, path, weight="weight"),
+    }
+
+
+@app.post("/api/v1/topological-sort")
+def topological_sort(data: GraphData):
+    """Топологическая сортировка ориентированного ациклического графа."""
+    graph = nx.DiGraph(data.edges)
+    if not nx.is_directed_acyclic_graph(graph):
+        return {"is_dag": False, "order": []}
+    return {"is_dag": True, "order": list(nx.lexicographical_topological_sort(graph))}
 
 
 def escape_latex_label(label: str) -> str:

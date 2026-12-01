@@ -37,7 +37,7 @@ Go API Gateway :8085
 - Python воркер: `python-worker:8000`;
 - PostgreSQL: `db:5432`.
 
-Снаружи Docker Compose доступны порты `8085`, `8000` и `5432`.
+На локальной машине доступны порты `8085`, `8000` и `5432` (сервисы привязаны к `127.0.0.1`).
 
 ## Быстрый запуск
 
@@ -108,9 +108,9 @@ curl -X POST http://localhost:8085/solve/cycle \
   "data": {
     "has_cycle": true,
     "cycle": [
-      ["A", "B", {"A": "B"}],
-      ["B", "C", {"B": "C"}],
-      ["C", "A", {"C": "A"}]
+      ["A", "B", "forward"],
+      ["B", "C", "forward"],
+      ["C", "A", "forward"]
     ]
   }
 }
@@ -125,9 +125,9 @@ curl -X POST http://localhost:8085/solve/cycle \
   "data": {
     "has_cycle": true,
     "cycle": [
-      ["A", "B", {"A": "B"}],
-      ["B", "C", {"B": "C"}],
-      ["C", "A", {"C": "A"}]
+      ["A", "B", "forward"],
+      ["B", "C", "forward"],
+      ["C", "A", "forward"]
     ]
   }
 }
@@ -157,7 +157,16 @@ curl -X POST http://localhost:8000/api/v1/tikz \
   -d '{"edges": [["A", "B"], ["B", "C"], ["C", "A"]]}'
 ```
 
-Ответ содержит поле `latex_code`, сгенерированный фрагмент можно вставить в документ LaTeX с поддержкой библиотеки TikZ.
+Ответ содержит поле `latex_code`. Идентификаторы узлов в TikZ создаются отдельно от их подписей, а специальные символы подписей экранируются. Сгенерированный фрагмент можно вставить в документ LaTeX с поддержкой библиотеки TikZ.
+
+### Проверка состояния
+
+Оба сервиса предоставляют `GET /health`. Go API возвращает HTTP 503, если не удается подключиться к PostgreSQL.
+
+```bash
+curl http://localhost:8085/health
+curl http://localhost:8000/health
+```
 
 ## Переменные окружения
 
@@ -167,6 +176,8 @@ Go API получает настройки из переменных окруж�
 | --- | --- | --- |
 | `DATABASE_URL` | `postgres://admin:password@db:5432/algonode?sslmode=disable` | подключение к PostgreSQL |
 | `PYTHON_WORKER_URL` | `http://python-worker:8000` | адрес Python воркера |
+
+Docker Compose также читает переменные `POSTGRES_USER`, `POSTGRES_PASSWORD` и `POSTGRES_DB` из окружения или файла `.env`. Если значения не заданы, используются показанные выше локальные значения по умолчанию.
 
 При локальном запуске вне Docker используются значения по умолчанию:
 
@@ -215,6 +226,21 @@ DATABASE_URL='postgres://admin:password@localhost:5432/algonode?sslmode=disable'
 go run main.go
 ```
 
+### Тесты
+
+Go API:
+
+```bash
+cd api-go
+go test ./...
+```
+
+Python воркер (после установки `worker-python/requirements.txt`):
+
+```bash
+python -m unittest discover -s worker-python -v
+```
+
 ## Структура проекта
 
 ```text
@@ -222,11 +248,13 @@ go run main.go
 ├── api-go/
 │   ├── Dockerfile
 │   ├── go.mod
+│   ├── go.sum
 │   └── main.go
 ├── worker-python/
 │   ├── Dockerfile
 │   ├── requirements.txt
-│   └── main.py
+│   ├── main.py
+│   └── test_main.py
 ├── db/
 │   └── init.sql
 ├── Docker-compose.yml

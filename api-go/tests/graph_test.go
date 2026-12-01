@@ -1,12 +1,14 @@
-package graph
+package tests
 
 import (
 	"strings"
 	"testing"
+
+	"algonode/internal/graph"
 )
 
 func TestToDOTQuotesLabelsAndWeights(t *testing.T) {
-	got := ToDOT([]Edge{{Source: `A"B`, Target: `C\D`, Weight: 2.5}})
+	got := graph.ToDOT([]graph.Edge{{Source: `A"B`, Target: `C\D`, Weight: 2.5}})
 	want := "digraph AlgoNode {\n" +
 		"  graph [rankdir=LR];\n" +
 		"  node [shape=circle];\n" +
@@ -18,11 +20,11 @@ func TestToDOTQuotesLabelsAndWeights(t *testing.T) {
 }
 
 func TestValidateSaveRequestNormalizesFields(t *testing.T) {
-	req := SaveRequest{
+	req := graph.SaveRequest{
 		Name:  "  Routes  ",
-		Edges: []Edge{{Source: " 01 ", Target: " 02 ", Weight: 3}},
+		Edges: []graph.Edge{{Source: " 01 ", Target: " 02 ", Weight: 3}},
 	}
-	if err := ValidateSaveRequest(&req); err != nil {
+	if err := graph.ValidateSaveRequest(&req); err != nil {
 		t.Fatalf("ValidateSaveRequest() error = %v", err)
 	}
 	if req.Name != "Routes" || req.Edges[0].Source != "1" || req.Edges[0].Target != "2" {
@@ -31,25 +33,25 @@ func TestValidateSaveRequestNormalizesFields(t *testing.T) {
 }
 
 func TestValidateSaveRequestRejectsDuplicateEdges(t *testing.T) {
-	req := SaveRequest{
+	req := graph.SaveRequest{
 		Name: "Routes",
-		Edges: []Edge{
+		Edges: []graph.Edge{
 			{Source: "01", Target: "2", Weight: 2},
 			{Source: "1", Target: "02", Weight: 5},
 		},
 	}
-	err := ValidateSaveRequest(&req)
+	err := graph.ValidateSaveRequest(&req)
 	if err == nil || !strings.Contains(err.Error(), "указано несколько раз") {
 		t.Fatalf("ValidateSaveRequest() error = %v, want duplicate-edge error", err)
 	}
 }
 
 func TestValidateSaveRequestRejectsNamedVertices(t *testing.T) {
-	req := SaveRequest{
+	req := graph.SaveRequest{
 		Name:  "Routes",
-		Edges: []Edge{{Source: "North", Target: "2", Weight: 3}},
+		Edges: []graph.Edge{{Source: "North", Target: "2", Weight: 3}},
 	}
-	if err := ValidateSaveRequest(&req); err == nil {
+	if err := graph.ValidateSaveRequest(&req); err == nil {
 		t.Fatal("ValidateSaveRequest() accepted a non-numeric vertex")
 	}
 }

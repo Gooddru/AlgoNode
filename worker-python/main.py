@@ -55,6 +55,29 @@ def find_shortest_path(data: WeightedGraphData):
     }
 
 
+@app.post("/api/v1/bellman-ford")
+def bellman_ford(data: WeightedGraphData):
+    """Поиск кратчайшего пути с поддержкой отрицательных весов."""
+    graph = nx.DiGraph()
+    graph.add_weighted_edges_from(data.edges)
+    if data.source not in graph or data.target not in graph:
+        return {"found": False, "path": [], "distance": None, "negative_cycle": False}
+
+    try:
+        path = nx.bellman_ford_path(graph, data.source, data.target, weight="weight")
+    except nx.NetworkXUnbounded:
+        return {"found": False, "path": [], "distance": None, "negative_cycle": True}
+    except nx.NetworkXNoPath:
+        return {"found": False, "path": [], "distance": None, "negative_cycle": False}
+
+    return {
+        "found": True,
+        "path": path,
+        "distance": nx.path_weight(graph, path, weight="weight"),
+        "negative_cycle": False,
+    }
+
+
 @app.post("/api/v1/topological-sort")
 def topological_sort(data: GraphData):
     """Топологическая сортировка ориентированного ациклического графа."""
@@ -62,6 +85,15 @@ def topological_sort(data: GraphData):
     if not nx.is_directed_acyclic_graph(graph):
         return {"is_dag": False, "order": []}
     return {"is_dag": True, "order": list(nx.lexicographical_topological_sort(graph))}
+
+
+@app.post("/api/v1/strongly-connected-components")
+def strongly_connected_components(data: GraphData):
+    """Поиск компонент сильной связности ориентированного графа."""
+    graph = nx.DiGraph(data.edges)
+    components = [sorted(component) for component in nx.strongly_connected_components(graph)]
+    components.sort()
+    return {"components": components}
 
 
 def escape_latex_label(label: str) -> str:

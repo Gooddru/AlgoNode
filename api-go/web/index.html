@@ -196,7 +196,9 @@
           <select class="select-input" id="algorithm">
             <option value="cycle">Найти цикл</option>
             <option value="shortest-path">Кратчайший путь · Дейкстра</option>
+            <option value="bellman-ford">Кратчайший путь · Беллман—Форд</option>
             <option value="topological-sort">Топологическая сортировка</option>
+            <option value="strongly-connected-components">Компоненты сильной связности</option>
           </select>
           <div class="algorithm-fields" id="path-fields" hidden>
             <input class="text-input" id="path-source" type="number" min="1" step="1" placeholder="Начало пути" aria-label="Начало пути">
@@ -485,10 +487,15 @@
     }
 
     algorithm.addEventListener("change", () => {
-      pathFields.hidden = algorithm.value !== "shortest-path";
-      showNotice(algorithm.value === "shortest-path"
-        ? "Для алгоритма Дейкстры укажите вершины пути; веса должны быть неотрицательными."
-        : "Выбранный алгоритм готов к запуску.");
+      const needsPathEndpoints = ["shortest-path", "bellman-ford"].includes(algorithm.value);
+      pathFields.hidden = !needsPathEndpoints;
+      if (algorithm.value === "shortest-path") {
+        showNotice("Для алгоритма Дейкстры укажите вершины пути; веса должны быть неотрицательными.");
+      } else if (algorithm.value === "bellman-ford") {
+        showNotice("Беллман—Форд поддерживает отрицательные веса и обнаруживает отрицательные циклы.");
+      } else {
+        showNotice("Выбранный алгоритм готов к запуску.");
+      }
     });
 
     form.addEventListener("submit", async (event) => {
@@ -501,7 +508,7 @@
         return;
       }
       let payload = { edges: edges.map(({ source, target }) => [source, target]) };
-      if (algorithm.value === "shortest-path") {
+      if (["shortest-path", "bellman-ford"].includes(algorithm.value)) {
         const sourceNumber = Number(document.getElementById("path-source").value);
         const targetNumber = Number(document.getElementById("path-target").value);
         if (!Number.isSafeInteger(sourceNumber) || sourceNumber < 1 ||
@@ -511,7 +518,7 @@
         }
         const source = String(sourceNumber);
         const target = String(targetNumber);
-        if (edges.some(({ weight }) => weight < 0)) {
+        if (algorithm.value === "shortest-path" && edges.some(({ weight }) => weight < 0)) {
           showNotice("Дейкстра работает только с неотрицательными весами.", "error");
           return;
         }
@@ -536,6 +543,14 @@
           showNotice(result.found
             ? `Путь ${result.path.join(" → ")} · длина ${result.distance}.`
             : "Путь не найден.", result.found ? "success" : "");
+        } else if (algorithm.value === "bellman-ford") {
+          showNotice(result.negative_cycle
+            ? "Путь не определён: достижим отрицательный цикл."
+            : result.found
+              ? `Путь ${result.path.join(" → ")} · длина ${result.distance}.`
+              : "Путь не найден.", result.negative_cycle ? "error" : result.found ? "success" : "");
+        } else if (algorithm.value === "strongly-connected-components") {
+          showNotice(`Компоненты сильной связности: ${result.components.map((component) => `[${component.join(", ")}]`).join(" · ")}.`, "success");
         } else {
           showNotice(result.is_dag
             ? `Порядок: ${result.order.join(" → ")}.`

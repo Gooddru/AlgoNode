@@ -14,12 +14,16 @@ import (
 )
 
 const (
-	taskTypeCycleDetection = "cycle_detection"
-	taskTypeShortestPath   = "shortest_path"
-	taskTypeTopological    = "topological_sort"
-	cycleEndpoint          = "/api/v1/cycle"
-	shortestPathEndpoint   = "/api/v1/shortest-path"
-	topologicalEndpoint    = "/api/v1/topological-sort"
+	taskTypeCycleDetection   = "cycle_detection"
+	taskTypeShortestPath     = "shortest_path"
+	taskTypeTopological      = "topological_sort"
+	taskTypeBellmanFord      = "bellman_ford"
+	taskTypeStrongComponents = "strong_components"
+	cycleEndpoint            = "/api/v1/cycle"
+	shortestPathEndpoint     = "/api/v1/shortest-path"
+	topologicalEndpoint      = "/api/v1/topological-sort"
+	bellmanFordEndpoint      = "/api/v1/bellman-ford"
+	strongComponentsEndpoint = "/api/v1/strongly-connected-components"
 )
 
 type graphRequest struct {
@@ -127,6 +131,12 @@ func registerAnalysisRoutes(app *fiber.App, db *sql.DB, client *http.Client, pyt
 	})
 	app.Post("/solve/topological-sort", func(c *fiber.Ctx) error {
 		return proxyTask(c, db, client, pythonURL, taskTypeTopological, topologicalEndpoint)
+	})
+	app.Post("/solve/bellman-ford", func(c *fiber.Ctx) error {
+		return proxyTask(c, db, client, pythonURL, taskTypeBellmanFord, bellmanFordEndpoint)
+	})
+	app.Post("/solve/strongly-connected-components", func(c *fiber.Ctx) error {
+		return proxyTask(c, db, client, pythonURL, taskTypeStrongComponents, strongComponentsEndpoint)
 	})
 }
 

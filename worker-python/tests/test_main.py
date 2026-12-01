@@ -5,9 +5,11 @@ from fastapi import HTTPException
 from main import (
     GraphData,
     WeightedGraphData,
+    bellman_ford,
     detect_cycle,
     find_shortest_path,
     generate_tikz,
+    strongly_connected_components,
     topological_sort,
 )
 
@@ -51,6 +53,44 @@ class GraphEndpointTests(unittest.TestCase):
                 target="B",
             ))
 
+    def test_bellman_ford_finds_shortest_path_with_negative_weights(self):
+        result = bellman_ford(WeightedGraphData(
+            edges=[("1", "2", 4), ("1", "3", 5), ("3", "2", -3), ("2", "4", 2)],
+            source="1",
+            target="4",
+        ))
+
+        self.assertEqual(result, {
+            "found": True,
+            "path": ["1", "3", "2", "4"],
+            "distance": 4,
+            "negative_cycle": False,
+        })
+
+    def test_bellman_ford_reports_reachable_negative_cycle(self):
+        result = bellman_ford(WeightedGraphData(
+            edges=[("1", "2", 1), ("2", "3", -2), ("3", "2", -2), ("3", "4", 1)],
+            source="1",
+            target="4",
+        ))
+
+        self.assertTrue(result["negative_cycle"])
+        self.assertFalse(result["found"])
+
+    def test_bellman_ford_reports_unreachable_target(self):
+        result = bellman_ford(WeightedGraphData(
+            edges=[("1", "2", -1), ("3", "4", 2)],
+            source="1",
+            target="4",
+        ))
+
+        self.assertEqual(result, {
+            "found": False,
+            "path": [],
+            "distance": None,
+            "negative_cycle": False,
+        })
+
     def test_topological_sort_returns_order_for_dag(self):
         result = topological_sort(GraphData(edges=[("A", "C"), ("B", "C")]))
         positions = {node: index for index, node in enumerate(result["order"])}
@@ -58,6 +98,16 @@ class GraphEndpointTests(unittest.TestCase):
         self.assertTrue(result["is_dag"])
         self.assertLess(positions["A"], positions["C"])
         self.assertLess(positions["B"], positions["C"])
+
+    def test_strongly_connected_components_returns_sorted_components(self):
+        result = strongly_connected_components(
+            GraphData(edges=[
+                ("1", "2"), ("2", "1"), ("2", "3"),
+                ("3", "4"), ("4", "3"), ("5", "5"),
+            ])
+        )
+
+        self.assertEqual(result, {"components": [["1", "2"], ["3", "4"], ["5"]]})
 
     def test_topological_sort_rejects_cyclic_graph(self):
         result = topological_sort(GraphData(edges=[("A", "B"), ("B", "A")]))

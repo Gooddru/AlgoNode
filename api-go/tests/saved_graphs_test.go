@@ -1,4 +1,4 @@
-package api
+package tests
 
 import (
 	"encoding/json"
@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"algonode/internal/api"
 	"algonode/internal/graph"
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/gofiber/fiber/v2"
@@ -27,7 +28,7 @@ func newSavedGraphTestApp(t *testing.T) (*fiber.App, sqlmock.Sqlmock) {
 			t.Errorf("unmet SQL expectations: %v", err)
 		}
 	})
-	return New(db, "", []byte("<html></html>")), mock
+	return api.New(db, "", []byte("<html></html>")), mock
 }
 
 func performGraphRequest(t *testing.T, app *fiber.App, method, path string, body any) (int, []byte) {

@@ -84,7 +84,7 @@ func TestListSavedGraphs(t *testing.T) {
 func TestCreateSavedGraphPersistsGraphvizAndEdges(t *testing.T) {
 	app, mock := newSavedGraphTestApp(t)
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
-	edges := []graph.Edge{{Source: "A", Target: "B", Weight: 3}}
+	edges := []graph.Edge{{Source: "1", Target: "2", Weight: 3}}
 	graphGV := graph.ToDOT(edges)
 	query := "INSERT INTO saved_graphs (name, graph_data, graph_gv) VALUES ($1, $2::jsonb, $3) RETURNING id, created_at, updated_at"
 	mock.ExpectQuery(regexp.QuoteMeta(query)).
@@ -122,8 +122,8 @@ func TestCreateSavedGraphRejectsInvalidEdgesBeforeDatabaseWrite(t *testing.T) {
 	status, content := performGraphRequest(t, app, http.MethodPost, "/graphs", graph.SaveRequest{
 		Name: "Routes",
 		Edges: []graph.Edge{
-			{Source: "A", Target: "B", Weight: 3},
-			{Source: "A", Target: "B", Weight: 4},
+			{Source: "1", Target: "2", Weight: 3},
+			{Source: "1", Target: "2", Weight: 4},
 		},
 	})
 	if status != http.StatusBadRequest {
@@ -134,8 +134,8 @@ func TestCreateSavedGraphRejectsInvalidEdgesBeforeDatabaseWrite(t *testing.T) {
 func TestGetSavedGraphReturnsStoredDOT(t *testing.T) {
 	app, mock := newSavedGraphTestApp(t)
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
-	graphData := []byte(`{"edges":[{"source":"A","target":"B","weight":2}]}`)
-	graphGV := graph.ToDOT([]graph.Edge{{Source: "A", Target: "B", Weight: 2}})
+	graphData := []byte(`{"edges":[{"source":"1","target":"2","weight":2}]}`)
+	graphGV := graph.ToDOT([]graph.Edge{{Source: "1", Target: "2", Weight: 2}})
 	query := "SELECT name, graph_data, graph_gv, created_at, updated_at FROM saved_graphs WHERE id = $1"
 	mock.ExpectQuery(regexp.QuoteMeta(query)).WithArgs(int64(12)).WillReturnRows(
 		sqlmock.NewRows([]string{"name", "graph_data", "graph_gv", "created_at", "updated_at"}).

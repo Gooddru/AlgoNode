@@ -177,13 +177,13 @@
         <div class="panel-heading">
           <div>
             <h2>Редактор связей</h2>
-            <p class="panel-note">Вес каждого ребра используется при поиске кратчайшего пути.</p>
+            <p class="panel-note">Указывайте номера вершин и вес каждого ребра.</p>
           </div>
           <span class="step">01</span>
         </div>
         <div class="table-wrap">
           <table class="edge-table">
-            <thead><tr><th scope="col">Откуда</th><th scope="col">Куда</th><th scope="col">Вес</th><th></th></tr></thead>
+            <thead><tr><th scope="col">Откуда №</th><th scope="col">Куда №</th><th scope="col">Вес</th><th></th></tr></thead>
             <tbody id="edge-rows"></tbody>
           </table>
         </div>
@@ -199,8 +199,8 @@
             <option value="topological-sort">Топологическая сортировка</option>
           </select>
           <div class="algorithm-fields" id="path-fields" hidden>
-            <input class="text-input" id="path-source" type="text" maxlength="100" placeholder="Начало пути" aria-label="Начало пути">
-            <input class="text-input" id="path-target" type="text" maxlength="100" placeholder="Конец пути" aria-label="Конец пути">
+            <input class="text-input" id="path-source" type="number" min="1" step="1" placeholder="Начало пути" aria-label="Начало пути">
+            <input class="text-input" id="path-target" type="number" min="1" step="1" placeholder="Конец пути" aria-label="Конец пути">
           </div>
           <button class="button primary run-button" id="run-button" type="submit">Выполнить анализ →</button>
           <p class="notice" id="notice" role="status" aria-live="polite">Граф уже отображён. Выберите алгоритм.</p>
@@ -258,7 +258,7 @@
     function addRow(edge = {}) {
       const row = document.createElement("tr");
       for (const [field, placeholder, type] of [
-        ["source", "A", "text"], ["target", "B", "text"], ["weight", "1", "number"]
+        ["source", "1", "number"], ["target", "2", "number"], ["weight", "1", "number"]
       ]) {
         const cell = document.createElement("td");
         const input = document.createElement("input");
@@ -268,7 +268,10 @@
         input.dataset.field = field;
         input.setAttribute("aria-label", field === "source" ? "Откуда" : field === "target" ? "Куда" : "Вес");
         if (field === "weight") input.step = "any";
-        else input.maxLength = 100;
+        else {
+          input.min = "1";
+          input.step = "1";
+        }
         input.value = edge[field] === undefined ? (field === "weight" ? "1" : "") : String(edge[field]);
         cell.append(input);
         row.append(cell);
@@ -287,21 +290,38 @@
     }
 
     function setEdges(edges) {
+      const vertices = [...new Set(edges.flatMap(({ source, target }) => [String(source), String(target)]))];
+      const alreadyNumbered = vertices.every((vertex) =>
+        /^[1-9]\d*$/.test(vertex) && Number.isSafeInteger(Number(vertex))
+      );
+      const vertexNumbers = new Map(
+        vertices.map((vertex, index) => [vertex, alreadyNumbered ? String(Number(vertex)) : String(index + 1)])
+      );
+      const normalizedEdges = edges.map(({ source, target, weight }) => ({
+        source: vertexNumbers.get(String(source)),
+        target: vertexNumbers.get(String(target)),
+        weight: Number(weight)
+      }));
       rows.replaceChildren();
-      edges.forEach(addRow);
-      if (edges.length === 0) addRow();
+      normalizedEdges.forEach(addRow);
+      if (normalizedEdges.length === 0) addRow();
+      return { edges: normalizedEdges, renumbered: !alreadyNumbered };
     }
 
     function readEdges() {
       const edges = [...rows.querySelectorAll("tr")].map((row, index) => {
-        const source = row.querySelector('[data-field="source"]').value.trim();
-        const target = row.querySelector('[data-field="target"]').value.trim();
+        const sourceValue = row.querySelector('[data-field="source"]').value.trim();
+        const targetValue = row.querySelector('[data-field="target"]').value.trim();
         const rawWeight = row.querySelector('[data-field="weight"]').value.trim();
+        const sourceNumber = Number(sourceValue);
+        const targetNumber = Number(targetValue);
         const weight = Number(rawWeight);
-        if (!source || !target) throw new Error(`Заполните вершины в строке ${index + 1}.`);
-        if (/[\r\n\x00]/.test(source + target)) throw new Error("Название вершины не должно содержать переносы строк.");
+        if (!Number.isSafeInteger(sourceNumber) || sourceNumber < 1 ||
+            !Number.isSafeInteger(targetNumber) || targetNumber < 1) {
+          throw new Error(`В строке ${index + 1} укажите положительные целые номера вершин.`);
+        }
         if (!Number.isFinite(weight) || rawWeight === "") throw new Error(`Укажите числовой вес в строке ${index + 1}.`);
-        return { source, target, weight };
+        return { source: String(sourceNumber), target: String(targetNumber), weight };
       });
       if (!edges.length) throw new Error("Добавьте хотя бы одно ребро.");
       const seen = new Set();
@@ -442,7 +462,7 @@
         if (!line || line.startsWith("#") || line.startsWith("//") || /^digraph\b/.test(line) ||
             line === "}" || line.startsWith("graph [") || line.startsWith("node [")) continue;
         const match = line.match(/^"((?:\\.|[^"\\])*)"\s*->\s*"((?:\\.|[^"\\])*)"\s*\[label="((?:\\.|[^"\\])*)"\]\s*;\s*$/);
-        if (!match) throw new Error(`Строка ${index + 1} не распознана. Используйте рёбра AlgoNode вида "A" -> "B" [label="3"];`);
+        if (!match) throw new Error(`Строка ${index + 1} не распознана. Используйте рёбра вида "1" -> "2" [label="3"];`);
         const weight = Number(unquoteDOT(match[3]));
         if (!Number.isFinite(weight)) throw new Error(`Некорректный вес в строке ${index + 1}.`);
         edges.push({ source: unquoteDOT(match[1]), target: unquoteDOT(match[2]), weight });
@@ -482,12 +502,15 @@
       }
       let payload = { edges: edges.map(({ source, target }) => [source, target]) };
       if (algorithm.value === "shortest-path") {
-        const source = document.getElementById("path-source").value.trim();
-        const target = document.getElementById("path-target").value.trim();
-        if (!source || !target) {
-          showNotice("Укажите начальную и конечную вершины.", "error");
+        const sourceNumber = Number(document.getElementById("path-source").value);
+        const targetNumber = Number(document.getElementById("path-target").value);
+        if (!Number.isSafeInteger(sourceNumber) || sourceNumber < 1 ||
+            !Number.isSafeInteger(targetNumber) || targetNumber < 1) {
+          showNotice("Укажите положительные целые номера начальной и конечной вершин.", "error");
           return;
         }
+        const source = String(sourceNumber);
+        const target = String(targetNumber);
         if (edges.some(({ weight }) => weight < 0)) {
           showNotice("Дейкстра работает только с неотрицательными весами.", "error");
           return;
@@ -531,11 +554,11 @@
 
     document.getElementById("example-button").addEventListener("click", () => {
       const example = [
-        { source: "North", target: "Market", weight: 4 },
-        { source: "Market", target: "Harbor", weight: 2 },
-        { source: "North", target: "Harbor", weight: 9 },
-        { source: "Harbor", target: "Hill", weight: 3 },
-        { source: "Hill", target: "North", weight: 7 }
+        { source: "1", target: "2", weight: 4 },
+        { source: "2", target: "3", weight: 2 },
+        { source: "1", target: "3", weight: 9 },
+        { source: "3", target: "4", weight: 3 },
+        { source: "4", target: "1", weight: 7 }
       ];
       setEdges(example);
       drawGraph(example);
@@ -581,9 +604,10 @@
         const body = await response.json();
         if (!response.ok) throw new Error(body.error || "Не удалось загрузить граф.");
         document.getElementById("graph-name").value = body.name;
-        setEdges(body.graph.edges);
-        drawGraph(body.graph.edges);
-        showNotice(`Загружен «${body.name}» из PostgreSQL.`, "success");
+        const loaded = setEdges(body.graph.edges);
+        drawGraph(loaded.edges);
+        const renumberNote = loaded.renumbered ? " Текстовые вершины перенумерованы." : "";
+        showNotice(`Загружен «${body.name}» из PostgreSQL.${renumberNote}`, "success");
       } catch (error) {
         showNotice(error instanceof TypeError ? "Не удалось связаться с API." : error.message, "error");
       }
@@ -634,11 +658,11 @@
       if (!file) return;
       try {
         if (file.size > 1_000_000) throw new Error("Размер файла превышает 1 МБ.");
-        const edges = parseDOT(await file.text());
-        setEdges(edges);
-        drawGraph(edges);
+        const imported = setEdges(parseDOT(await file.text()));
+        drawGraph(imported.edges);
         document.getElementById("graph-name").value = file.name.replace(/\.gv$/i, "").slice(0, 120);
-        showNotice(`Импортировано рёбер: ${edges.length}. Сохраните граф в библиотеку, чтобы записать его в PostgreSQL.`);
+        const renumberNote = imported.renumbered ? " Текстовые вершины перенумерованы." : "";
+        showNotice(`Импортировано рёбер: ${imported.edges.length}.${renumberNote} Сохраните граф в библиотеку, чтобы записать его в PostgreSQL.`);
       } catch (error) {
         showNotice(`Не удалось импортировать .gv: ${error.message}`, "error");
       } finally {
@@ -647,11 +671,11 @@
     });
 
     const initialEdges = [
-      { source: "North", target: "Market", weight: 4 },
-      { source: "Market", target: "Harbor", weight: 2 },
-      { source: "North", target: "Harbor", weight: 9 },
-      { source: "Harbor", target: "Hill", weight: 3 },
-      { source: "Hill", target: "North", weight: 7 }
+      { source: "1", target: "2", weight: 4 },
+      { source: "2", target: "3", weight: 2 },
+      { source: "1", target: "3", weight: 9 },
+      { source: "3", target: "4", weight: 3 },
+      { source: "4", target: "1", weight: 7 }
     ];
     setEdges(initialEdges);
     drawGraph(initialEdges);

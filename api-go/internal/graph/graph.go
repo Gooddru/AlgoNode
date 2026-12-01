@@ -35,9 +35,16 @@ func ValidateSaveRequest(req *SaveRequest) error {
 		if edge.Source == "" || edge.Target == "" || len(edge.Source) > 100 || len(edge.Target) > 100 {
 			return fmt.Errorf("вершины ребра %d должны содержать от 1 до 100 символов", i+1)
 		}
-		if strings.ContainsAny(edge.Source+edge.Target, "\r\n\x00") {
-			return fmt.Errorf("названия вершин не должны содержать переносы строк или нулевой байт")
+		source, err := normalizeVertexNumber(edge.Source)
+		if err != nil {
+			return fmt.Errorf("вершина-источник ребра %d должна быть положительным целым номером", i+1)
 		}
+		target, err := normalizeVertexNumber(edge.Target)
+		if err != nil {
+			return fmt.Errorf("вершина-назначение ребра %d должна быть положительным целым номером", i+1)
+		}
+		edge.Source = source
+		edge.Target = target
 		if math.IsNaN(edge.Weight) || math.IsInf(edge.Weight, 0) {
 			return fmt.Errorf("вес ребра %d должен быть конечным числом", i+1)
 		}
@@ -48,6 +55,19 @@ func ValidateSaveRequest(req *SaveRequest) error {
 		seen[key] = struct{}{}
 	}
 	return nil
+}
+
+func normalizeVertexNumber(value string) (string, error) {
+	for _, digit := range value {
+		if digit < '0' || digit > '9' {
+			return "", fmt.Errorf("vertex number must contain digits only")
+		}
+	}
+	number, err := strconv.ParseUint(value, 10, 64)
+	if err != nil || number == 0 {
+		return "", fmt.Errorf("vertex number must be positive")
+	}
+	return strconv.FormatUint(number, 10), nil
 }
 
 func ToDOT(edges []Edge) string {
